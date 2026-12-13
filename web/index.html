@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StockLedger — Inventory &amp; Order Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap head">
+      <div class="brand">
+        <svg viewBox="0 0 34 34" aria-hidden="true" fill="currentColor"><path d="M1 9 17 1l16 8-16 8zM1 17l5-2.5 11 5.6 11-5.6 5 2.5-16 8zM1 25l5-2.5 11 5.6 11-5.6 5 2.5-16 8z"/></svg>
+        <strong>StockLedger</strong><span> — Inventory &amp; Order Console</span>
+      </div>
+      <nav role="tablist" aria-label="Console">
+        <button role="tab" id="inventoryTab" aria-controls="inventory" aria-selected="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>Inventory
+        </button>
+        <button role="tab" id="orderTab" aria-controls="order" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h3l3 13h11l3-10H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>Place Order
+        </button>
+        <button role="tab" id="reportsTab" aria-controls="reports" aria-selected="false" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h19M8 16v-5m5 5V4m5 12V8"/></svg>SQL Reports
+        </button>
+      </nav>
+      <span id="connection" role="status">Checking database</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="problem" role="alert" hidden></p>
+    <section id="inventory" role="tabpanel" aria-labelledby="inventoryTab">
+      <div class="title">
+        <h1>Inventory</h1>
+        <button class="primary" id="toggle" aria-expanded="false" aria-controls="add">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Add Product
+        </button>
+      </div>
+      <div id="summary" class="summary"></div>
+      <form id="add" class="panel" hidden>
+        <label>SKU<input name="sku" maxlength="64" required></label>
+        <label>Product name<input name="name" maxlength="150" required></label>
+        <label>Category<input name="category" list="categories" maxlength="80" required></label>
+        <datalist id="categories"></datalist>
+        <label>Unit price ($)<input name="unitPrice" type="number" min="0" max="99999999.99" step=".01" required></label>
+        <label>Stock quantity<input name="stockQty" type="number" min="0" required></label>
+        <label>Reorder level<input name="reorderLevel" type="number" min="0" required></label>
+        <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save product</button></div>
+      </form>
+      <p role="status" id="notice" hidden></p>
+      <div class="panel">
+        <div class="toolbar">
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" aria-label="Search inventory" id="query" placeholder="Search by SKU or product name">
+          </label>
+          <select id="category" aria-label="Filter by category"><option value="">All categories</option></select>
+          <button id="refresh" aria-label="Refresh inventory" title="Refresh inventory">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6M4 14a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></svg>
+          </button>
+        </div>
+        <table aria-label="Products" class="products">
+          <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th class="num">Unit Price</th><th class="num">Stock</th><th>Status</th><th class="end">Quick Restock</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <footer id="count" role="status"></footer>
+      </div>
+    </section>
+    <section id="order" role="tabpanel" aria-labelledby="orderTab" hidden>
+      <h1>Place Order</h1>
+      <div class="split">
+        <form id="purchase" class="panel">
+          <h2>New order</h2>
+          <label>Customer<select name="customerId" required></select></label>
+          <label>Product<select name="productId" required></select></label>
+          <label>Quantity<input type="number" name="quantity" value="1" min="1" required></label>
+          <output id="total"></output>
+          <button class="primary">Place Atomic Order</button>
+          <p id="result" role="status" hidden></p>
+        </form>
+        <div class="panel">
+          <h2>Recent Orders</h2>
+          <table aria-label="Recent orders">
+            <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th class="num">Total</th></tr></thead>
+            <tbody id="recent"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <section id="reports" role="tabpanel" aria-labelledby="reportsTab" hidden>
+      <h1>SQL Reports</h1>
+      <div class="split reports">
+        <div class="panel">
+          <h2>Low-Stock Alert View <code>(low_stock_products)</code></h2>
+          <table aria-label="Low-stock products">
+            <thead><tr><th>SKU</th><th>Product</th><th class="num">Stock</th><th class="num">Reorder level</th></tr></thead>
+            <tbody id="low"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Category Revenue Summary <code>(JOIN + GROUP BY)</code></h2>
+          <table aria-label="Revenue by category">
+            <thead><tr><th>Category</th><th class="num">Orders</th><th class="num">Revenue</th></tr></thead>
+            <tbody id="revenue"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

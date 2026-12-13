@@ -1,0 +1,9 @@
+out/
+*.class
+lib/*.jar
+db.properties
+.env*
+.codex/
+.agents/
+.claude/
+.gemini/
